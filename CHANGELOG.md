@@ -16,6 +16,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
   combined coverage above 80%, with required 80% Codecov project and patch checks.
 
 ### Security
+- Restrict the CI workflow's `GITHUB_TOKEN` to read-only repository contents.
 - Override vulnerable transitive `minimatch` releases below 11.0.1 and
   set CI and release audit failure thresholds to moderate because the
   low-severity `deepmerge` advisory has no patched release yet.
