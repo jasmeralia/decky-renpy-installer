@@ -366,6 +366,44 @@ describe("plugin definition and initial loading", () => {
     expect(callsFor("detect_sd_mount")).toHaveLength(0);
   });
 
+  it("keeps a newly selected save root when the initial settings read finishes later", async () => {
+    let finishSettingsRead: ((settings: Record<string, unknown>) => void) | undefined;
+    const pendingSettingsRead = new Promise<Record<string, unknown>>((resolve) => {
+      finishSettingsRead = resolve;
+    });
+    mockRoute("settings_read", () => pendingSettingsRead);
+    openFilePickerMock.mockResolvedValueOnce({
+      realpath: "/picked/new-saves",
+      path: "/picked/new-saves",
+    });
+
+    renderPlugin();
+    await flushEffects();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Browse for save root folder..." }));
+    const input = screen.getByLabelText("Save root folder");
+    expect(input).toHaveValue("/picked/new-saves");
+    await screen.findByText("Save root path saved.");
+
+    await act(async () => {
+      finishSettingsRead?.({ save_root_path: "/old/saves" });
+      await pendingSettingsRead;
+    });
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue("/picked/new-saves");
+    expect(callsFor("settings_set")).toContainEqual([
+      "settings_set",
+      "save_root_path",
+      "/picked/new-saves",
+    ]);
+    expect(callsFor("settings_set")).not.toContainEqual([
+      "settings_set",
+      "save_root_path",
+      "/old/saves",
+    ]);
+  });
+
   it("uses default_dest_root when no saved SD path exists", async () => {
     mockRoute("settings_read", () => ({ default_dest_root: "/default/games" }));
 

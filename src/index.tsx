@@ -306,6 +306,7 @@ export default definePlugin(() => {
     const prevSpeedBytes = useRef(0);
     const prevSpeedTime = useRef(0);
     const savedSaveRoot = useRef("");
+    const saveRootEdited = useRef(false);
     const saveRootWriteQueue = useRef<Promise<void>>(Promise.resolve());
 
     const stopPolling = useCallback(() => {
@@ -416,7 +417,7 @@ export default definePlugin(() => {
             setDestRoot(s.default_dest_root);
             log("debug", "Loaded default_dest_root from settings:", s.default_dest_root);
           }
-          if (typeof s?.save_root_path === "string") {
+          if (typeof s?.save_root_path === "string" && !saveRootEdited.current) {
             setSaveRoot(s.save_root_path);
             savedSaveRoot.current = s.save_root_path;
             log("debug", "Loaded save_root_path from settings:", s.save_root_path);
@@ -619,6 +620,7 @@ export default definePlugin(() => {
           return;
         }
         log("info", "Save root folder selected:", selectedPath);
+        saveRootEdited.current = true;
         setSaveRoot(selectedPath);
         await handleSaveSaveRoot(selectedPath);
       } catch (e) {
@@ -1089,7 +1091,10 @@ export default definePlugin(() => {
               label="Save root folder"
               description="Optional folder containing per-game saves. Changes save automatically."
               value={saveRoot}
-              onChange={(e) => setSaveRoot(e.target.value)}
+              onChange={(e) => {
+                saveRootEdited.current = true;
+                setSaveRoot(e.target.value);
+              }}
               onBlur={() => void handleSaveSaveRoot(saveRoot)}
               disabled={settingsBusy}
             />
