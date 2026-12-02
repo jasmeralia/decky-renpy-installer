@@ -280,7 +280,6 @@ export default definePlugin(() => {
     const [errorMsg, setErrorMsg] = useState("");
     const [destRoot, setDestRoot] = useState("/run/media/mmcblk0p1/Games");
     const [saveRoot, setSaveRoot] = useState("");
-    const [savedSaveRoot, setSavedSaveRoot] = useState("");
     const [saveFolders, setSaveFolders] = useState<string[]>([]);
     const [saveGameDir, setSaveGameDir] = useState("");
     const [saveLinkStatus, setSaveLinkStatus] = useState("");
@@ -306,6 +305,8 @@ export default definePlugin(() => {
     const operationStartTime = useRef<number | null>(null);
     const prevSpeedBytes = useRef(0);
     const prevSpeedTime = useRef(0);
+    const savedSaveRoot = useRef("");
+    const saveRootWriteQueue = useRef<Promise<void>>(Promise.resolve());
 
     const stopPolling = useCallback(() => {
       if (pollInterval.current !== null) {
@@ -417,7 +418,7 @@ export default definePlugin(() => {
           }
           if (typeof s?.save_root_path === "string") {
             setSaveRoot(s.save_root_path);
-            setSavedSaveRoot(s.save_root_path);
+            savedSaveRoot.current = s.save_root_path;
             log("debug", "Loaded save_root_path from settings:", s.save_root_path);
           }
         } catch (e) {
@@ -585,6 +586,24 @@ export default definePlugin(() => {
       }
     };
 
+    const handleSaveSaveRoot = async (path: string) => {
+      const normalizedPath = path.trim();
+      const write = saveRootWriteQueue.current.then(async () => {
+        if (normalizedPath === savedSaveRoot.current) return;
+        log("info", "Saving save root path:", normalizedPath);
+        try {
+          await saveSetting("save_root_path", normalizedPath);
+          savedSaveRoot.current = normalizedPath;
+          setSettingsStatus(normalizedPath ? "Save root path saved." : "Save root path cleared.");
+        } catch (e) {
+          log("error", "saveSetting(save_root_path) failed:", e);
+          setSettingsStatus(`Error: ${String(e)}`);
+        }
+      });
+      saveRootWriteQueue.current = write;
+      await write;
+    };
+
     const handleBrowseSaveRoot = async () => {
       log("info", "Opening file picker for save root folder");
       try {
@@ -604,20 +623,6 @@ export default definePlugin(() => {
         await handleSaveSaveRoot(selectedPath);
       } catch (e) {
         log("warn", "Save root picker cancelled or failed:", e);
-      }
-    };
-
-    const handleSaveSaveRoot = async (path: string) => {
-      const normalizedPath = path.trim();
-      if (normalizedPath === savedSaveRoot) return;
-      log("info", "Saving save root path:", normalizedPath);
-      try {
-        await saveSetting("save_root_path", normalizedPath);
-        setSavedSaveRoot(normalizedPath);
-        setSettingsStatus(normalizedPath ? "Save root path saved." : "Save root path cleared.");
-      } catch (e) {
-        log("error", "saveSetting(save_root_path) failed:", e);
-        setSettingsStatus(`Error: ${String(e)}`);
       }
     };
 

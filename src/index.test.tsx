@@ -620,6 +620,53 @@ describe("browse screen controls", () => {
     expect(callsFor("settings_set")).toContainEqual(["settings_set", "save_root_path", ""]);
   });
 
+  it("serializes save-root blur and picker writes in selection order", async () => {
+    let finishManualWrite: (() => void) | undefined;
+    const manualWrite = new Promise<void>((resolve) => {
+      finishManualWrite = resolve;
+    });
+    mockRoute("settings_set", (key, value) => {
+      if (key === "save_root_path" && value === "/manual/path") return manualWrite;
+      return true;
+    });
+    openFilePickerMock.mockResolvedValueOnce({ realpath: "/picked/new", path: "/picked/new" });
+
+    await renderSettled();
+    await openSettings();
+    const input = screen.getByLabelText("Save root folder");
+    await userEvent.type(input, "/manual/path");
+    fireEvent.blur(input);
+
+    await waitFor(() => {
+      expect(callsFor("settings_set")).toContainEqual([
+        "settings_set",
+        "save_root_path",
+        "/manual/path",
+      ]);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Browse for save root folder..." }));
+
+    expect(await screen.findByLabelText("Save root folder")).toHaveValue("/picked/new");
+    expect(callsFor("settings_set")).toHaveLength(1);
+    await act(async () => {
+      finishManualWrite?.();
+      await manualWrite;
+    });
+
+    await waitFor(() => {
+      expect(callsFor("settings_set")).toContainEqual([
+        "settings_set",
+        "save_root_path",
+        "/picked/new",
+      ]);
+    });
+    expect(callsFor("settings_set").map((call) => call[2])).toEqual([
+      "/manual/path",
+      "/picked/new",
+    ]);
+    expect(await screen.findByText("Save root path saved.")).toBeInTheDocument();
+  });
+
   it("persists and applies a changed log level", async () => {
     await renderSettled();
     await openSettings();
