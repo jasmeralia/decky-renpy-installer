@@ -16,6 +16,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
   combined coverage above 80%, with required 80% Codecov project and patch checks.
 
 ### Security
+- Override vulnerable `cross-spawn` releases below 7.1.0 to the patched release.
 - Restrict the CI workflow's `GITHUB_TOKEN` to read-only repository contents.
 - Override vulnerable transitive `minimatch` releases below 11.0.1 and
   set CI and release audit failure thresholds to moderate because the
@@ -25,6 +26,8 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 - Override transitive `brace-expansion` releases below 5.0.12 to the patched release.
 
 ### Changed
+- Include the GitHub repository URL in the packaged `package.json` so DeckyHub
+  can verify the plugin's identity and offer updates.
 - Keep `jsdom`'s `parse5` and `parse5-parser-stream` versions aligned so the
   upgraded test environment can initialize correctly.
 - Copy and extraction now run as one guarded backend install job. The frontend
