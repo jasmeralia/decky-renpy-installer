@@ -2,6 +2,7 @@
   "name": "renpy-installer",
   "version": "0.0.0",
   "private": true,
+  "repository": "https://github.com/jasmeralia/decky-renpy-installer",
   "type": "module",
   "scripts": {
     "build": "rollup -c",
