@@ -703,6 +703,17 @@ describe("browse screen controls", () => {
       "/picked/saves",
     ]);
   });
+
+  it("shows a message when the save-root picker returns no path", async () => {
+    await renderSettled();
+    await openSettings();
+    openFilePickerMock.mockResolvedValueOnce({ path: "", realpath: "" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Browse for save root folder..." }));
+
+    expect(await screen.findByText("The folder picker did not return a path.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toHaveLength(0);
+  });
 });
 
 describe("installer state and conflicts", () => {
