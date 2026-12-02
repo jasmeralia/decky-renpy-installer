@@ -305,9 +305,30 @@ export default definePlugin(() => {
     const operationStartTime = useRef<number | null>(null);
     const prevSpeedBytes = useRef(0);
     const prevSpeedTime = useRef(0);
+    const savedDestRoot = useRef("");
+    const destRootEdited = useRef(false);
+    const destRootWriteQueue = useRef<Promise<void>>(Promise.resolve());
     const savedSaveRoot = useRef("");
     const saveRootEdited = useRef(false);
     const saveRootWriteQueue = useRef<Promise<void>>(Promise.resolve());
+
+    const handleSaveSdPath = async (path: string) => {
+      const normalizedPath = path.trim();
+      const write = destRootWriteQueue.current.then(async () => {
+        if (normalizedPath === savedDestRoot.current) return;
+        log("info", "Saving SD card path:", normalizedPath);
+        try {
+          await saveSetting("sd_card_path", normalizedPath);
+          savedDestRoot.current = normalizedPath;
+          setSettingsStatus(normalizedPath ? "SD card path saved." : "SD card path cleared.");
+        } catch (e) {
+          log("error", "saveSetting(sd_card_path) failed:", e);
+          setSettingsStatus(`Error: ${String(e)}`);
+        }
+      });
+      destRootWriteQueue.current = write;
+      await write;
+    };
 
     const stopPolling = useCallback(() => {
       if (pollInterval.current !== null) {
@@ -407,12 +428,16 @@ export default definePlugin(() => {
           }
 
           if (typeof s?.sd_card_path === "string" && s.sd_card_path.length > 0) {
-            setDestRoot(s.sd_card_path);
             hasSdSetting = true;
-            log("debug", "Loaded sd_card_path from settings:", s.sd_card_path);
+            if (!destRootEdited.current) {
+              setDestRoot(s.sd_card_path);
+              savedDestRoot.current = s.sd_card_path;
+              log("debug", "Loaded sd_card_path from settings:", s.sd_card_path);
+            }
           } else if (
             typeof s?.default_dest_root === "string" &&
-            s.default_dest_root.length > 0
+            s.default_dest_root.length > 0 &&
+            !destRootEdited.current
           ) {
             setDestRoot(s.default_dest_root);
             log("debug", "Loaded default_dest_root from settings:", s.default_dest_root);
@@ -425,14 +450,18 @@ export default definePlugin(() => {
         } catch (e) {
           log("warn", "Failed to load settings:", e);
         }
-        if (!hasSdSetting) {
+        if (!hasSdSetting && !destRootEdited.current) {
           try {
             log("debug", "No SD path in settings, auto-detecting...");
             const detected = await detectSdMount();
             if (detected) {
-              log("info", "Auto-detected SD card mount:", detected);
-              setDestRoot(detected);
-              await saveSetting("sd_card_path", detected);
+              if (!destRootEdited.current) {
+                log("info", "Auto-detected SD card mount:", detected);
+                setDestRoot(detected);
+                await handleSaveSdPath(detected);
+              } else {
+                log("debug", "Ignoring detected SD path because the user edited it:", detected);
+              }
             } else {
               log("warn", "SD card auto-detection returned null");
             }
@@ -535,26 +564,6 @@ export default definePlugin(() => {
       }
     };
 
-    const handleSaveSdPath = async () => {
-      if (!destRoot.trim()) {
-        log("warn", "handleSaveSdPath called with empty destRoot");
-        setSettingsStatus("SD card path is not set.");
-        return;
-      }
-      log("info", "Saving SD card path:", destRoot);
-      setSettingsBusy(true);
-      try {
-        await saveSetting("sd_card_path", destRoot);
-        log("info", "SD card path saved");
-        setSettingsStatus("SD card path saved.");
-      } catch (e) {
-        log("error", "saveSetting(sd_card_path) failed:", e);
-        setSettingsStatus(`Error: ${String(e)}`);
-      } finally {
-        setSettingsBusy(false);
-      }
-    };
-
     const handleBrowseUsb = async () => {
       log("info", "Opening file picker for USB folder");
       try {
@@ -580,8 +589,15 @@ export default definePlugin(() => {
           false,
           true,
         );
-        log("info", "SD card folder selected:", res.realpath);
-        setDestRoot(res.realpath);
+        const selectedPath = res.realpath || res.path;
+        if (!selectedPath.trim()) {
+          setSettingsStatus("The folder picker did not return a path.");
+          return;
+        }
+        log("info", "SD card folder selected:", selectedPath);
+        destRootEdited.current = true;
+        setDestRoot(selectedPath);
+        await handleSaveSdPath(selectedPath);
       } catch (e) {
         log("warn", "SD card folder picker cancelled or failed:", e);
       }
@@ -1061,7 +1077,13 @@ export default definePlugin(() => {
               label="SD card destination"
               description="Games folder on SD card."
               value={destRoot}
-              onChange={(e) => setDestRoot(e.target.value)}
+              onChange={(e) => {
+                destRootEdited.current = true;
+                setDestRoot(e.target.value);
+              }}
+              onBlur={() => {
+                if (destRootEdited.current) void handleSaveSdPath(destRoot);
+              }}
               disabled={settingsBusy}
             />
           </PanelSectionRow>
@@ -1073,16 +1095,6 @@ export default definePlugin(() => {
               disabled={settingsBusy}
             >
               Browse for SD card folder…
-            </ButtonItem>
-          </PanelSectionRow>
-
-          <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={handleSaveSdPath}
-              disabled={settingsBusy || !destRoot.trim()}
-            >
-              Save SD card path
             </ButtonItem>
           </PanelSectionRow>
 

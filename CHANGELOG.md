@@ -29,6 +29,8 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 - Save-root folder selections now persist immediately and reappear when Settings is
   reopened; manual edits save on blur, and a delayed initial settings read cannot
   overwrite a path the user has already edited or selected.
+- SD destination folder selections now persist immediately and reappear when
+  Settings is reopened; manual edits save on blur, with the same stale-read guard.
 - Include the GitHub repository URL in the packaged `package.json` so DeckyHub
   can verify the plugin's identity and offer updates.
 - Keep `jsdom`'s `parse5` and `parse5-parser-stream` versions aligned so the
