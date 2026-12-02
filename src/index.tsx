@@ -280,6 +280,7 @@ export default definePlugin(() => {
     const [errorMsg, setErrorMsg] = useState("");
     const [destRoot, setDestRoot] = useState("/run/media/mmcblk0p1/Games");
     const [saveRoot, setSaveRoot] = useState("");
+    const [savedSaveRoot, setSavedSaveRoot] = useState("");
     const [saveFolders, setSaveFolders] = useState<string[]>([]);
     const [saveGameDir, setSaveGameDir] = useState("");
     const [saveLinkStatus, setSaveLinkStatus] = useState("");
@@ -414,8 +415,9 @@ export default definePlugin(() => {
             setDestRoot(s.default_dest_root);
             log("debug", "Loaded default_dest_root from settings:", s.default_dest_root);
           }
-          if (typeof s?.save_root_path === "string" && s.save_root_path.length > 0) {
+          if (typeof s?.save_root_path === "string") {
             setSaveRoot(s.save_root_path);
+            setSavedSaveRoot(s.save_root_path);
             log("debug", "Loaded save_root_path from settings:", s.save_root_path);
           }
         } catch (e) {
@@ -592,24 +594,30 @@ export default definePlugin(() => {
           false,
           true,
         );
-        log("info", "Save root folder selected:", res.realpath);
-        setSaveRoot(res.realpath);
+        const selectedPath = res.realpath || res.path;
+        if (!selectedPath.trim()) {
+          setSettingsStatus("The folder picker did not return a path.");
+          return;
+        }
+        log("info", "Save root folder selected:", selectedPath);
+        setSaveRoot(selectedPath);
+        await handleSaveSaveRoot(selectedPath);
       } catch (e) {
         log("warn", "Save root picker cancelled or failed:", e);
       }
     };
 
-    const handleSaveSaveRoot = async () => {
-      log("info", "Saving save root path:", saveRoot);
-      setSettingsBusy(true);
+    const handleSaveSaveRoot = async (path: string) => {
+      const normalizedPath = path.trim();
+      if (normalizedPath === savedSaveRoot) return;
+      log("info", "Saving save root path:", normalizedPath);
       try {
-        await saveSetting("save_root_path", saveRoot.trim());
-        setSettingsStatus(saveRoot.trim() ? "Save root path saved." : "Save root path cleared.");
+        await saveSetting("save_root_path", normalizedPath);
+        setSavedSaveRoot(normalizedPath);
+        setSettingsStatus(normalizedPath ? "Save root path saved." : "Save root path cleared.");
       } catch (e) {
         log("error", "saveSetting(save_root_path) failed:", e);
         setSettingsStatus(`Error: ${String(e)}`);
-      } finally {
-        setSettingsBusy(false);
       }
     };
 
@@ -1074,9 +1082,10 @@ export default definePlugin(() => {
           <PanelSectionRow>
             <TextField
               label="Save root folder"
-              description="Optional folder containing per-game save folders."
+              description="Optional folder containing per-game saves. Changes save automatically."
               value={saveRoot}
               onChange={(e) => setSaveRoot(e.target.value)}
+              onBlur={() => void handleSaveSaveRoot(saveRoot)}
               disabled={settingsBusy}
             />
           </PanelSectionRow>
@@ -1088,16 +1097,6 @@ export default definePlugin(() => {
               disabled={settingsBusy}
             >
               Browse for save root folder...
-            </ButtonItem>
-          </PanelSectionRow>
-
-          <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={handleSaveSaveRoot}
-              disabled={settingsBusy}
-            >
-              Save save root path
             </ButtonItem>
           </PanelSectionRow>
 

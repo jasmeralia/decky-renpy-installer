@@ -63,6 +63,7 @@ interface MockTextFieldProps {
   value?: string;
   disabled?: boolean;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onBlur?: (event: React.FocusEvent<HTMLInputElement>) => void;
 }
 
 interface MockProgressProps {
@@ -99,8 +100,8 @@ vi.mock("@decky/ui", () => ({
       {children}
     </button>
   ),
-  TextField: ({ label, value, onChange, disabled }: MockTextFieldProps) => (
-    <input aria-label={label} value={value} onChange={onChange} disabled={disabled} />
+  TextField: ({ label, value, onChange, onBlur, disabled }: MockTextFieldProps) => (
+    <input aria-label={label} value={value} onChange={onChange} onBlur={onBlur} disabled={disabled} />
   ),
   ProgressBarWithInfo: ({ nProgress, sOperationText }: MockProgressProps) => (
     <div data-testid="progress">{sOperationText} {nProgress}%</div>
@@ -348,14 +349,19 @@ describe("plugin definition and initial loading", () => {
     expect(screen.getByTestId("icon-download")).toBeInTheDocument();
   });
 
-  it("restores a saved SD path and log level without SD auto-detection", async () => {
-    mockRoute("settings_read", () => ({ sd_card_path: "/saved/games", log_level: "debug" }));
+  it("restores saved paths and log level without SD auto-detection", async () => {
+    mockRoute("settings_read", () => ({
+      sd_card_path: "/saved/games",
+      save_root_path: "/saved/saves",
+      log_level: "debug",
+    }));
 
     await renderSettled();
     expect(screen.getByText("Install to: /saved/games")).toBeInTheDocument();
     await openSettings();
 
     expect(screen.getByLabelText("SD card destination")).toHaveValue("/saved/games");
+    expect(screen.getByLabelText("Save root folder")).toHaveValue("/saved/saves");
     expect(screen.getByLabelText("Log level")).toHaveValue("debug");
     expect(callsFor("detect_sd_mount")).toHaveLength(0);
   });
@@ -600,7 +606,7 @@ describe("browse screen controls", () => {
     await openSettings();
     const input = screen.getByLabelText("Save root folder");
     await userEvent.type(input, "  /cloud/saves  ");
-    await userEvent.click(screen.getByRole("button", { name: "Save save root path" }));
+    await userEvent.tab();
     expect(await screen.findByText("Save root path saved.")).toBeInTheDocument();
     expect(callsFor("settings_set")).toContainEqual([
       "settings_set",
@@ -609,7 +615,7 @@ describe("browse screen controls", () => {
     ]);
 
     await userEvent.clear(input);
-    await userEvent.click(screen.getByRole("button", { name: "Save save root path" }));
+    await userEvent.tab();
     expect(await screen.findByText("Save root path cleared.")).toBeInTheDocument();
     expect(callsFor("settings_set")).toContainEqual(["settings_set", "save_root_path", ""]);
   });
@@ -670,6 +676,32 @@ describe("browse screen controls", () => {
     expect(screen.getByLabelText("SD card destination")).toHaveValue("/picked/sd");
     await userEvent.click(screen.getByRole("button", { name: "Browse for save root folder..." }));
     expect(screen.getByLabelText("Save root folder")).toHaveValue("/picked/saves");
+    expect(await screen.findByText("Save root path saved.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toContainEqual([
+      "settings_set",
+      "save_root_path",
+      "/picked/saves",
+    ]);
+    expect(screen.queryByRole("button", { name: "Save save root path" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to installer" }));
+    await openSettings();
+    expect(screen.getByLabelText("Save root folder")).toHaveValue("/picked/saves");
+  });
+
+  it("uses the picker path when Decky returns an empty realpath", async () => {
+    await renderSettled();
+    await openSettings();
+    openFilePickerMock.mockResolvedValueOnce({ path: "/picked/saves", realpath: "" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Browse for save root folder..." }));
+
+    expect(screen.getByLabelText("Save root folder")).toHaveValue("/picked/saves");
+    expect(await screen.findByText("Save root path saved.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toContainEqual([
+      "settings_set",
+      "save_root_path",
+      "/picked/saves",
+    ]);
   });
 });
 
