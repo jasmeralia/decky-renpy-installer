@@ -639,6 +639,31 @@ describe("browse screen controls", () => {
     expect(await screen.findByText("Error: Error: disk full")).toBeInTheDocument();
   });
 
+  it("preserves an explicitly cleared SD path across plugin mounts", async () => {
+    const persistedSettings: Record<string, string> = { sd_card_path: "/games" };
+    mockRoute("settings_read", () => ({ ...persistedSettings }));
+    mockRoute("settings_set", (key, value) => {
+      if (key === "sd_card_path") persistedSettings.sd_card_path = String(value);
+      return true;
+    });
+    mockRoute("detect_sd_mount", () => "/detected/games");
+
+    await renderSettled();
+    await openSettings();
+    await userEvent.clear(screen.getByLabelText("SD card destination"));
+    await userEvent.tab();
+    expect(await screen.findByText("SD card path cleared.")).toBeInTheDocument();
+    expect(persistedSettings.sd_card_path).toBe("");
+
+    cleanup();
+    callMock.mockClear();
+    await renderSettled();
+
+    expect(screen.getByText("Install to: (not set — open Settings)")).toBeInTheDocument();
+    expect(callsFor("detect_sd_mount")).toHaveLength(0);
+    expect(callsFor("settings_set")).toHaveLength(0);
+  });
+
   it("saves a trimmed save root and can clear it", async () => {
     await renderSettled();
     await openSettings();

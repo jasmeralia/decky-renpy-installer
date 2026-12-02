@@ -427,12 +427,12 @@ export default definePlugin(() => {
             }
           }
 
-          if (typeof s?.sd_card_path === "string" && s.sd_card_path.length > 0) {
+          if (typeof s?.sd_card_path === "string") {
             hasSdSetting = true;
             if (!destRootEdited.current) {
               setDestRoot(s.sd_card_path);
               savedDestRoot.current = s.sd_card_path;
-              log("debug", "Loaded sd_card_path from settings:", s.sd_card_path);
+              log("debug", "Loaded sd_card_path setting:", s.sd_card_path || "(cleared)");
             }
           } else if (
             typeof s?.default_dest_root === "string" &&
