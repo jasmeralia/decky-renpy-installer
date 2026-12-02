@@ -545,7 +545,7 @@ describe("settings screen", () => {
     await openSettings();
     await userEvent.clear(screen.getByLabelText("SD card destination"));
     await userEvent.type(screen.getByLabelText("SD card destination"), "/new/games");
-    await userEvent.click(screen.getByRole("button", { name: "Save SD card path" }));
+    await userEvent.tab();
     expect(await screen.findByText("SD card path saved.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Back to installer" }));
@@ -615,28 +615,53 @@ describe("browse screen controls", () => {
     expect(screen.queryByText(/page 2\/2/)).not.toBeInTheDocument();
   });
 
-  it("validates, saves, and reports failures for the SD path", async () => {
+  it("saves trimmed SD path edits on blur and can clear the path", async () => {
     await renderSettled();
     await openSettings();
     const destination = screen.getByLabelText("SD card destination");
     await userEvent.clear(destination);
-    callMock.mockClear();
-    const saveButton = screen.getByRole("button", { name: "Save SD card path" });
-    expect(saveButton).toBeDisabled();
-    await invokeButtonHandler(saveButton);
-    expect(screen.getByText("SD card path is not set.")).toBeInTheDocument();
-    expect(callsFor("settings_set")).toHaveLength(0);
-
-    await userEvent.type(destination, "/games");
-    await userEvent.click(screen.getByRole("button", { name: "Save SD card path" }));
+    await userEvent.type(destination, "  /games  ");
+    await userEvent.tab();
     expect(await screen.findByText("SD card path saved.")).toBeInTheDocument();
     expect(callsFor("settings_set")).toContainEqual(["settings_set", "sd_card_path", "/games"]);
+
+    await userEvent.clear(destination);
+    await userEvent.tab();
+    expect(await screen.findByText("SD card path cleared.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toContainEqual(["settings_set", "sd_card_path", ""]);
+    expect(screen.queryByRole("button", { name: "Save SD card path" })).not.toBeInTheDocument();
 
     mockRoute("settings_set", () => {
       throw new Error("disk full");
     });
-    await userEvent.click(screen.getByRole("button", { name: "Save SD card path" }));
+    await userEvent.type(destination, "/games");
+    await userEvent.tab();
     expect(await screen.findByText("Error: Error: disk full")).toBeInTheDocument();
+  });
+
+  it("preserves an explicitly cleared SD path across plugin mounts", async () => {
+    const persistedSettings: Record<string, string> = { sd_card_path: "/games" };
+    mockRoute("settings_read", () => ({ ...persistedSettings }));
+    mockRoute("settings_set", (key, value) => {
+      if (key === "sd_card_path") persistedSettings.sd_card_path = String(value);
+      return true;
+    });
+    mockRoute("detect_sd_mount", () => "/detected/games");
+
+    await renderSettled();
+    await openSettings();
+    await userEvent.clear(screen.getByLabelText("SD card destination"));
+    await userEvent.tab();
+    expect(await screen.findByText("SD card path cleared.")).toBeInTheDocument();
+    expect(persistedSettings.sd_card_path).toBe("");
+
+    cleanup();
+    callMock.mockClear();
+    await renderSettled();
+
+    expect(screen.getByText("Install to: (not set — open Settings)")).toBeInTheDocument();
+    expect(callsFor("detect_sd_mount")).toHaveLength(0);
+    expect(callsFor("settings_set")).toHaveLength(0);
   });
 
   it("saves a trimmed save root and can clear it", async () => {
@@ -759,6 +784,12 @@ describe("browse screen controls", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Browse for SD card folder…" }));
     expect(screen.getByLabelText("SD card destination")).toHaveValue("/picked/sd");
+    expect(await screen.findByText("SD card path saved.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toContainEqual([
+      "settings_set",
+      "sd_card_path",
+      "/picked/sd",
+    ]);
     await userEvent.click(screen.getByRole("button", { name: "Browse for save root folder..." }));
     expect(screen.getByLabelText("Save root folder")).toHaveValue("/picked/saves");
     expect(await screen.findByText("Save root path saved.")).toBeInTheDocument();
@@ -770,7 +801,124 @@ describe("browse screen controls", () => {
     expect(screen.queryByRole("button", { name: "Save save root path" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to installer" }));
     await openSettings();
+    expect(screen.getByLabelText("SD card destination")).toHaveValue("/picked/sd");
     expect(screen.getByLabelText("Save root folder")).toHaveValue("/picked/saves");
+  });
+
+  it("uses the picker path when Decky returns an empty SD realpath", async () => {
+    await renderSettled();
+    await openSettings();
+    openFilePickerMock.mockResolvedValueOnce({ path: "/picked/games", realpath: "" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Browse for SD card folder…" }));
+
+    expect(screen.getByLabelText("SD card destination")).toHaveValue("/picked/games");
+    expect(await screen.findByText("SD card path saved.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toContainEqual([
+      "settings_set",
+      "sd_card_path",
+      "/picked/games",
+    ]);
+  });
+
+  it("shows a message when the SD picker returns no path", async () => {
+    await renderSettled();
+    await openSettings();
+    openFilePickerMock.mockResolvedValueOnce({ path: "", realpath: "" });
+    callMock.mockClear();
+
+    await userEvent.click(screen.getByRole("button", { name: "Browse for SD card folder…" }));
+
+    expect(await screen.findByText("The folder picker did not return a path.")).toBeInTheDocument();
+    expect(callsFor("settings_set")).toHaveLength(0);
+  });
+
+  it("keeps a selected SD path when the initial settings read finishes later", async () => {
+    let finishSettingsRead: ((settings: Record<string, unknown>) => void) | undefined;
+    const pendingSettingsRead = new Promise<Record<string, unknown>>((resolve) => {
+      finishSettingsRead = resolve;
+    });
+    mockRoute("settings_read", () => pendingSettingsRead);
+    openFilePickerMock.mockResolvedValueOnce({
+      realpath: "/picked/new-games",
+      path: "/picked/new-games",
+    });
+
+    renderPlugin();
+    await flushEffects();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Browse for SD card folder…" }));
+    const input = screen.getByLabelText("SD card destination");
+    expect(input).toHaveValue("/picked/new-games");
+    await screen.findByText("SD card path saved.");
+
+    await act(async () => {
+      finishSettingsRead?.({ sd_card_path: "/old/games" });
+      await pendingSettingsRead;
+    });
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue("/picked/new-games");
+    expect(callsFor("settings_set")).toContainEqual([
+      "settings_set",
+      "sd_card_path",
+      "/picked/new-games",
+    ]);
+    expect(callsFor("settings_set")).not.toContainEqual([
+      "settings_set",
+      "sd_card_path",
+      "/old/games",
+    ]);
+  });
+
+  it("serializes SD path blur and picker writes in selection order", async () => {
+    let finishManualWrite: (() => void) | undefined;
+    const manualWrite = new Promise<void>((resolve) => {
+      finishManualWrite = resolve;
+    });
+    mockRoute("settings_set", (key, value) => {
+      if (key === "sd_card_path" && value === "/manual/games") return manualWrite;
+      return true;
+    });
+    openFilePickerMock.mockResolvedValueOnce({
+      realpath: "/picked/final-games",
+      path: "/picked/final-games",
+    });
+
+    await renderSettled();
+    await openSettings();
+    const input = screen.getByLabelText("SD card destination");
+    await userEvent.clear(input);
+    await userEvent.type(input, "/manual/games");
+    fireEvent.blur(input);
+
+    await waitFor(() => {
+      expect(callsFor("settings_set")).toContainEqual([
+        "settings_set",
+        "sd_card_path",
+        "/manual/games",
+      ]);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Browse for SD card folder…" }));
+
+    expect(await screen.findByLabelText("SD card destination")).toHaveValue("/picked/final-games");
+    expect(callsFor("settings_set")).toHaveLength(1);
+    await act(async () => {
+      finishManualWrite?.();
+      await manualWrite;
+    });
+
+    await waitFor(() => {
+      expect(callsFor("settings_set")).toContainEqual([
+        "settings_set",
+        "sd_card_path",
+        "/picked/final-games",
+      ]);
+    });
+    expect(callsFor("settings_set").map((call) => call[2])).toEqual([
+      "/manual/games",
+      "/picked/final-games",
+    ]);
   });
 
   it("uses the picker path when Decky returns an empty realpath", async () => {
