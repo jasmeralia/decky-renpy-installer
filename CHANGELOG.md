@@ -18,7 +18,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 ### Security
 - Override vulnerable `cross-spawn` releases below 7.1.0 to the patched release.
 - Restrict the CI workflow's `GITHUB_TOKEN` to read-only repository contents.
-- Override vulnerable transitive `minimatch` releases below 11.0.1 and
+- Override vulnerable transitive `minimatch` releases below 11.0.10 and
   set CI and release audit failure thresholds to moderate because the
   low-severity `deepmerge` advisory has no patched release yet.
 - Override transitive `source-map-js` releases below 1.2.2 to the patched release.
