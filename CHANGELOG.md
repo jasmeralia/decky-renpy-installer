@@ -16,6 +16,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
   combined coverage above 80%, with required 80% Codecov project and patch checks.
 
 ### Security
+- Run CodeQL language analyses on Dependabot pull requests so the required checks are reported.
 - Override vulnerable `cross-spawn` releases below 7.1.1 to the patched release.
 - Restrict the CI workflow's `GITHUB_TOKEN` to read-only repository contents.
 - Override vulnerable transitive `minimatch` releases below 11.0.10 and
