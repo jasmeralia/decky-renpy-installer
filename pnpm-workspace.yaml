@@ -18,6 +18,7 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-wasm32-wasi@1.5.1'
   - '@rolldown/binding-win32-arm64-msvc@1.5.1'
   - '@rolldown/binding-win32-x64-msvc@1.5.1'
+  - semver@7.8.6
 overrides:
   "rollup@>=4.0.0 <4.59.0": "4.59.0"
   "flatted@<3.4.2": "3.4.2"
@@ -28,4 +29,5 @@ overrides:
   "source-map-js@<1.2.2": "1.2.2"
   "minimatch@>=10.0.0 <11.0.10": "11.0.10"
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  "semver@<7.8.6": "7.8.6"
   "parse5-parser-stream>parse5": "8.1.0"

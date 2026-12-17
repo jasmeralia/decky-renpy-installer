@@ -8,6 +8,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 ## [Unreleased]
 
 - Allow the exact Rolldown 1.5.1 packages required by the Vite 8.4.4 security update through pnpm's minimum release age check.
+- Override vulnerable transitive `semver` releases with patched version 7.8.6.
 
 ### Added
 - Game-folder conflicts can now be installed alongside the existing game using
