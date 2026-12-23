@@ -15,7 +15,6 @@ overrides:
   minimatch@>=10.0.0 <11.0.10: 11.0.10
   cross-spawn@>=7.0.0 <7.1.1: 7.1.1
   semver@<7.8.6: 7.8.6
-  parse5-parser-stream>parse5: 8.1.0
 
 importers:
 
@@ -1306,9 +1305,6 @@ packages:
 
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
-
-  parse5@8.1.0:
-    resolution: {integrity: sha512-sq3qBFpee5jeocbFbO48VHlGr8sT7mbXS0vxlKN6sottBtJzrOG3998sr0llSZcQAGgfpdmEYAIZE0P9z0dE8w==}
 
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
@@ -2647,11 +2643,7 @@ snapshots:
 
   parse5-parser-stream@8.1.1:
     dependencies:
-      parse5: 8.1.0
-
-  parse5@8.1.0:
-    dependencies:
-      entities: 9.0.0
+      parse5: 8.1.1
 
   parse5@8.1.1:
     dependencies:

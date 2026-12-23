@@ -30,6 +30,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 - Override transitive `brace-expansion` releases below 5.0.12 to the patched release.
 
 ### Changed
+- Remove the obsolete `parse5` compatibility override now that the updated test dependencies use patched, aligned releases.
 - Save-root folder selections now persist immediately and reappear when Settings is
   reopened; manual edits save on blur, and a delayed initial settings read cannot
   overwrite a path the user has already edited or selected.
