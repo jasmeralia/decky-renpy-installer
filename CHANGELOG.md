@@ -9,6 +9,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 
 - Allow the exact Rolldown 1.5.1 packages required by the Vite 8.4.4 security update through pnpm's minimum release age check.
 - Override vulnerable transitive `semver` releases with patched version 7.8.6.
+- Override vulnerable transitive `minimatch` releases with patched version 11.0.25.
 
 ### Added
 - Game-folder conflicts can now be installed alongside the existing game using
@@ -22,7 +23,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 - Run CodeQL language analyses on Dependabot pull requests, without attempting SARIF uploads from their read-only workflows.
 - Override vulnerable `cross-spawn` releases below 7.1.1 to the patched release.
 - Restrict the CI workflow's `GITHUB_TOKEN` to read-only repository contents.
-- Override vulnerable transitive `minimatch` releases below 11.0.10 and
+- Override vulnerable transitive `minimatch` releases below 11.0.25 and
   set CI and release audit failure thresholds to moderate because the
   low-severity `deepmerge` advisory has no patched release yet.
 - Override transitive `source-map-js` releases below 1.2.2 to the patched release.
