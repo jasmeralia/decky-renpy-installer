@@ -7,6 +7,7 @@ number at merge time, in-flight changes go under `## [Unreleased]`.
 
 ## [Unreleased]
 
+- Remove the unused Serena project configuration (`.serena/`).
 - Allow the exact Rolldown 1.5.1 packages required by the Vite 8.4.4 security update through pnpm's minimum release age check.
 - Override vulnerable transitive `semver` releases with patched version 7.8.6.
 - Override vulnerable transitive `minimatch` releases with patched version 11.0.25.
